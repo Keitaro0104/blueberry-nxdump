@@ -105,7 +105,7 @@ public final class Nca {
     /** Decrypted section contents (offset 0 = start of section). */
     public Source openSection(Section s) throws IOException {
         if (s == null || !s.exists()) throw new NxException(name + ": section missing");
-        Source raw = src.slice(s.start, s.size());
+        Source raw = src.slice(s.start, s.size(), "section[" + s.index + "] fs=" + s.fsType + " hash=" + s.hashType + " enc=" + s.encType + " of " + name);
         switch (s.encType) {
             case ENC_NONE: return raw;
             case 0:
@@ -124,7 +124,7 @@ public final class Nca {
         else if (s.hashType == 3 || s.hashType == 6) { off = Bin.le64(s.hdr, 0x90); len = Bin.le64(s.hdr, 0x98); }
         else throw new NxException(name + ": unsupported hash layout " + s.hashType);
         if (off < 0 || len <= 0) throw new NxException(name + ": corrupt section layout");
-        return decrypted.slice(off, len);
+        return decrypted.slice(off, len, "fsData hash=" + s.hashType + " section[" + s.index + "] of " + name);
     }
 
     /** RomFS image of an update NCA merged on top of the base game's decrypted RomFS section. */
@@ -142,7 +142,7 @@ public final class Nca {
         }
         if (relCnt <= 0 || subCnt <= 0) throw new NxException(name + ": patch has no BKTR tables");
 
-        Source raw = src.slice(patchSec.start, patchSec.size());
+        Source raw = src.slice(patchSec.start, patchSec.size(), "patchSection[" + patchSec.index + "] of " + name);
         byte[] key = contentKey();
         byte[] up = upper16(patchSec);
         Source plain = new Ctr(raw, key, up, patchSec.start);   // tables use the plain section counter
@@ -207,7 +207,7 @@ public final class Nca {
         Ctr(Source raw, byte[] key, byte[] upper, long absStart) { this.raw = raw; this.key = key; this.upper = upper; this.absStart = absStart; }
         @Override public long size() { return raw.size(); }
         @Override public void read(long pos, byte[] b, int off, int len) throws IOException {
-            if (pos < 0 || len < 0 || pos + len > raw.size()) throw new java.io.EOFException("Read past end of section");
+            if (pos < 0 || len < 0 || pos + len > raw.size()) throw new java.io.EOFException("Read past end of section [DIAG sectionSize=" + raw.size() + " readPos=" + pos + " readLen=" + len + " readEnd=" + (pos + len) + "]");
             Aes.ctrRead(raw, key, upper, absStart, pos, b, off, len);
         }
     }
@@ -221,7 +221,7 @@ public final class Nca {
         }
         @Override public long size() { return raw.size(); }
         @Override public void read(long pos, byte[] b, int off, int len) throws IOException {
-            if (pos < 0 || len < 0 || pos + len > raw.size()) throw new java.io.EOFException("Read past end of patch data");
+            if (pos < 0 || len < 0 || pos + len > raw.size()) throw new java.io.EOFException("Read past end of patch data [DIAG patchSize=" + raw.size() + " readPos=" + pos + " readLen=" + len + " readEnd=" + (pos + len) + "]");
             while (len > 0) {
                 int i = floorIdx(offs, pos);
                 long segEnd = i + 1 < offs.length ? offs[i + 1] : raw.size();
