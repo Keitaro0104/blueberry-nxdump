@@ -19,15 +19,18 @@ public interface Source {
         return b;
     }
 
-    default Source slice(long off, long len) { return new Slice(this, off, len); }
+    default Source slice(long off, long len) { return new Slice(this, off, len, "unlabeled"); }
+    default Source slice(long off, long len, String label) { return new Slice(this, off, len, label); }
 
     final class Slice implements Source {
         private final Source parent;
         private final long off, len;
-        public Slice(Source parent, long off, long len) { this.parent = parent; this.off = off; this.len = len; }
+        private final String label;
+        public Slice(Source parent, long off, long len) { this(parent, off, len, "unlabeled"); }
+        public Slice(Source parent, long off, long len, String label) { this.parent = parent; this.off = off; this.len = len; this.label = label; }
         @Override public long size() { return len; }
         @Override public void read(long pos, byte[] b, int o, int n) throws IOException {
-            if (pos < 0 || n < 0 || pos + n > len) throw new EOFException("Read past end of region");
+            if (pos < 0 || n < 0 || pos + n > len) throw new EOFException("Read past end of region [DIAG slice=" + label + " sliceOff=" + off + " sliceLen=" + len + " readPos=" + pos + " readLen=" + n + " readEnd=" + (pos + n) + " overBy=" + (pos + n - len) + " parentSize=" + parent.size() + "]");
             parent.read(off + pos, b, o, n);
         }
     }
@@ -37,7 +40,7 @@ public interface Source {
         public Bytes(byte[] data) { this.data = data; }
         @Override public long size() { return data.length; }
         @Override public void read(long pos, byte[] b, int o, int n) throws IOException {
-            if (pos < 0 || n < 0 || pos + n > data.length) throw new EOFException("Read past end of buffer");
+            if (pos < 0 || n < 0 || pos + n > data.length) throw new EOFException("Read past end of buffer [DIAG bufferLen=" + data.length + " readPos=" + pos + " readLen=" + n + " readEnd=" + (pos + n) + "]");
             System.arraycopy(data, (int) pos, b, o, n);
         }
     }
@@ -51,7 +54,7 @@ public interface Source {
         }
         @Override public long size() { return size; }
         @Override public void read(long pos, byte[] b, int o, int n) throws IOException {
-            if (pos < 0 || n < 0 || pos + n > size) throw new EOFException("Read past end of file");
+            if (pos < 0 || n < 0 || pos + n > size) throw new EOFException("Read past end of file [DIAG fileSize=" + size + " readPos=" + pos + " readLen=" + n + " readEnd=" + (pos + n) + "]");
             ByteBuffer bb = ByteBuffer.wrap(b, o, n);
             long p = pos;
             while (bb.hasRemaining()) {
