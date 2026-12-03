@@ -20,6 +20,11 @@ public final class RomFs {
         long fileOff = Bin.le64(h, 0x38), fileSize = Bin.le64(h, 0x40), dataOff = Bin.le64(h, 0x48);
         if (dirSize < 0 || dirSize > (256 << 20) || fileSize < 0 || fileSize > (512 << 20))
             throw new NxException("Corrupt RomFS tables");
+        if (dirOff + dirSize > img.size() || fileOff + fileSize > img.size())
+            throw new NxException("DIAG RomFS tables exceed image: imgSize=" + img.size()
+                    + " dirOff=" + dirOff + " dirSize=" + dirSize + " dirEnd=" + (dirOff + dirSize)
+                    + " fileOff=" + fileOff + " fileSize=" + fileSize + " fileEnd=" + (fileOff + fileSize)
+                    + " dataOff=" + dataOff);
         byte[] dirs = img.read(dirOff, (int) dirSize);
         byte[] files = img.read(fileOff, (int) fileSize);
         List<File> out = new ArrayList<>();
