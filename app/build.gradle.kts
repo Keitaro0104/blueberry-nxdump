@@ -16,7 +16,9 @@ android {
         versionName = "1.0-diag1"
     }
 
-    val ciKeystore = System.getenv("KEYSTORE_FILE")
+    // DIAG: treat a missing/empty keystore (e.g. an empty secret in a fork) as "no keystore"
+    // so the release build falls back to debug signing instead of failing.
+    val ciKeystore = System.getenv("KEYSTORE_FILE")?.takeIf { file(it).exists() && file(it).length() > 0 }
     signingConfigs {
         if (ciKeystore != null) {
             create("ci") {
