@@ -46,16 +46,16 @@ public final class Container implements Closeable {
             if (o > 0 && o + 4 <= src.size() && Bin.magic(src.read(o, 4), 0, "HFS0")) { root = o; break; }
         }
         if (root < 0) root = 0xF000;
-        Source rootSrc = src.slice(root, src.size() - root);
+        Source rootSrc = src.slice(root, src.size() - root, "xci-root");
         for (Pfs.Entry part : Pfs.parse(rootSrc)) {
             if (!part.name.equals("secure")) continue;
             long base = root + part.offset;
-            for (Pfs.Entry e : Pfs.parse(src.slice(base, part.size))) items.add(new Item(e.name, base + e.offset, e.size));
+            for (Pfs.Entry e : Pfs.parse(src.slice(base, part.size, "xci-part:" + part.name))) items.add(new Item(e.name, base + e.offset, e.size));
         }
         if (items.isEmpty()) throw new NxException("XCI has no secure partition content");
     }
 
-    public Source itemSource(Item i) { return src.slice(i.offset, i.size); }
+    public Source itemSource(Item i) { return src.slice(i.offset, i.size, "item:" + i.name); }
 
     /** Registers common-type titlekeys from every .tik in this file. */
     public void importTickets(Keys keys) {
